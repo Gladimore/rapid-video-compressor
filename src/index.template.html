@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fast video compressor</title>
+<meta name="claude:search" content="A video compressor that runs entirely in the browser, tuned for iPhone Safari. Drop in a video, pick a speed or size preset, and it re-encodes with the phone's hardware video encoder, showing live speed, time left and output size. Dark interface with a lime accent; it can auto-tune itself and shows what the browser supports.">
+<meta name="theme-color" content="#0d0e10">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700;800&family=Instrument+Serif:ital@1&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0e10;--card:#151719;--card2:#1b1e20;--line:#262a2d;--ink:#f2f3ef;--mute:#9a9f9c;--dim:#6b706d;--lime:#cdf35c;--lime-d:#2a3318;--red:#ff6b6b;--amber:#f5c451;--r:20px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;background:radial-gradient(120% 60% at 0% 0%,#151c12 0%,var(--bg) 55%);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%;min-height:100vh}
+main{max-width:720px;margin:0 auto;padding:0 18px 56px}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.035em;margin:0;line-height:1.05}
+a{color:var(--lime)}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--lime);margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.mute{color:var(--mute)}.dim{color:var(--dim)}
+.err{color:var(--red);font-weight:600}
+button,select,input,.btn{font:inherit;font-size:16px}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 0 0}
+.brand{display:flex;align-items:center;gap:14px;font:700 19px/1 "Inter Tight",sans-serif;letter-spacing:.14em}
+.logo{width:44px;height:44px;border-radius:12px;background:var(--lime);display:grid;place-items:center;flex:none}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.02);font-size:13px;color:var(--mute);white-space:nowrap}
+.pill b{color:var(--ink);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px var(--lime)}
+.dot.off{background:var(--red);box-shadow:0 0 10px var(--red)}
+.hero{padding:44px 0 26px}
+.kicker{display:flex;align-items:center;gap:14px;font-size:12px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);margin-bottom:22px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--lime);flex:none}
+h1{font-size:clamp(42px,11vw,64px);font-weight:800;letter-spacing:-.055em;line-height:.98}
+h1 em{display:block;font:italic 400 clamp(48px,12.5vw,74px)/1.02 "Instrument Serif",Georgia,serif;letter-spacing:-.01em;color:var(--lime)}
+.lede{color:var(--mute);font-size:17px;line-height:1.65;margin:22px 0 0;max-width:36em}
+#nosupport{margin-top:18px;border-color:#5a2424;background:#1e1213;color:#ffb3b3}
+</style>
+<header class="top">
+  <div class="brand"><span class="logo"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.2h6L9.8 22 19 10.4h-6.1z" fill="#11140b"/></svg></span>RAPID</div>
+  <span class="pill" id="status"><span class="dot" id="status-dot"></span>Local engine <b id="status-txt">starting</b></span>
+</header>
+
+<section class="hero">
+  <div class="kicker">No uploads · hardware codecs · no waiting</div>
+  <h1>Compress video<br>at <em>full speed.</em></h1>
+  <p class="lede">Rapid drives the video decoder and encoder already built into your phone through WebCodecs. Frames go straight from decoder to encoder to MP4, on this device, in this tab.</p>
+  <div id="nosupport" class="card" hidden>This browser doesn’t expose WebCodecs video encoding. On iPhone you need iOS 16.4 or later in Safari.</div>
+</section>
+
+<style>
+#drop{padding:10px}
+#drop .zone{border:1.5px dashed #33383b;border-radius:14px;padding:34px 18px 30px;text-align:center;transition:border-color .2s,background .2s}
+#drop.over .zone{border-color:var(--lime);background:rgba(205,243,92,.04)}
+.upicon{width:56px;height:56px;margin:0 auto 18px;border-radius:14px;background:var(--lime-d);border:1px solid #3b4a1f;display:grid;place-items:center}
+#drop h3{font-size:21px;letter-spacing:-.025em;margin-bottom:6px}
+#drop p{margin:0;color:var(--mute)}
+#drop label{color:var(--lime);font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer;padding:6px 0}
+#drop small{display:block;color:var(--dim);font-size:13px;margin-top:16px;line-height:1.5}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+</style>
+<section id="drop" class="card">
+  <div class="zone">
+    <div class="upicon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#cdf35c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+    <h3>Drop your video here</h3>
+    <p>or <label for="file">choose a file</label> from this device</p>
+    <input id="file" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm">
+    <small>MP4, MOV, WebM, MKV and more · nothing is uploaded</small>
+  </div>
+</section>
+
+<style>
+.stack{display:grid;gap:14px;margin-top:14px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.head h2{font-size:24px}
+.badge{flex:none;font-size:13px;font-weight:600;color:var(--lime);background:var(--lime-d);border:1px solid #3b4a1f;border-radius:999px;padding:5px 12px}
+.badge.warn{color:var(--amber);background:#2b2414;border-color:#4a3c1a}
+.rows{margin:0}
+.rows>div{display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.rows>div:first-child{border-top:0}
+.rows dt{color:var(--mute)}
+.rows dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
+.ok{color:var(--lime)}.no{color:var(--red)}.mid{color:var(--amber)}
+.fine{font-size:13px;color:var(--dim);line-height:1.55;margin:14px 0 0}
+</style>
+<div class="stack">
+<section id="info" class="card" hidden>
+  <div class="head"><div><p class="eyebrow">Original</p><h2>Your video</h2></div></div>
+  <div id="info-body"></div>
+</section>
+
+<style>
+#presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#presets button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px;min-height:66px;border-radius:14px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-weight:600;cursor:pointer}
+#presets button small{font-weight:400;font-size:12.5px;color:var(--mute);line-height:1.35}
+#presets button[aria-pressed=true]{border-color:var(--lime);background:#1c2214;box-shadow:inset 0 0 0 1px var(--lime)}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none;color:var(--ink)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--lime);font-size:22px;font-weight:400}
+details[open]>summary::after{content:"–"}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;margin:6px 0 8px}
+.grid label{display:block;font-size:13px;color:var(--mute)}
+select,input[type=number]{display:block;width:100%;margin-top:6px;min-height:44px;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0 12px;-webkit-appearance:none;appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
+.check{display:flex!important;gap:10px;align-items:center;min-height:44px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--lime);margin:0;flex:none}
+.actions{display:grid;grid-template-columns:1.3fr 1fr;gap:10px;margin-top:18px}
+.btn,button.pri,button.sec{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:14px;padding:0 18px;font-weight:700;border:0;cursor:pointer;text-decoration:none}
+button.pri,.btn.pri{background:var(--lime);color:#11140b}
+button.sec,.btn{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.4;cursor:default}
+.inline-sel{display:inline-block;width:auto;min-width:64px;min-height:34px;margin:0 2px;padding:0 30px 0 12px;border-radius:9px;font-size:14px;vertical-align:middle}
+.tunebox .opt{display:block;margin-top:10px;line-height:2.2}
+.tunebox .opt input{vertical-align:middle;margin-right:8px;display:inline-block}
+.tunebox{margin-top:14px;font-size:14px;color:var(--mute)}
+.tunebox p{margin:0 0 4px}
+</style>
+<section class="card">
+  <div class="head"><div><p class="eyebrow">Settings</p><h2>Pick a speed</h2></div></div>
+  <div id="presets">
+    <button data-p="fastest" aria-pressed="true">Fastest<small>H.264, auto-tuned</small></button>
+    <button data-p="balanced" aria-pressed="false">Balanced<small>720p, better quality</small></button>
+    <button data-p="smallest" aria-pressed="false">Smallest<small>540p HEVC</small></button>
+  </div>
+  <p id="tuned-note" class="fine" style="margin-top:10px"></p>
+  <details>
+    <summary>Advanced</summary>
+    <div class="grid">
+      <label>Codec<select id="o-codec"><option value="avc">H.264</option><option value="hevc">HEVC (smaller)</option></select></label>
+      <label>Max resolution<select id="o-res"><option value="0">Keep original</option><option value="1080">1080p</option><option value="720">720p</option><option value="540">540p</option><option value="480">480p</option><option value="360">360p</option></select></label>
+      <label>Frame rate<select id="o-fps"><option value="0">Keep original</option><option value="30">Max 30 fps</option><option value="24">Max 24 fps</option></select></label>
+      <label>Resize with<select id="o-scale"><option value="encoder">Encoder</option><option value="canvas">Canvas</option></select></label>
+      <label>Encoder mode<select id="o-lat"><option value="quality">Quality</option><option value="realtime">Realtime</option></select></label>
+      <label>Bitrate kbps<input id="o-kbps" type="number" min="100" step="50" inputmode="numeric" placeholder="Auto"></label>
+      <label>Audio<select id="o-audio"><option value="copy">Copy as-is</option><option value="drop">Remove</option></select></label>
+      <label>Encode queue<select id="o-eq"><option>3</option><option>4</option><option>8</option><option>12</option><option>16</option></select></label>
+      <label>Decode queue<select id="o-dq"><option>3</option><option>6</option><option>12</option></select></label>
+      <label class="check"><input id="o-optlat" type="checkbox"> Decoder low-latency</label>
+      <label class="opt" style="grid-column:1/-1;font-size:13px;color:var(--mute)"><input id="t-sustain" type="checkbox">Auto-tune: also run sustained tests of <select id="t-sustain-s" class="inline-sel"><option>30</option><option selected>40</option><option>60</option></select> s each (adds 2–4 min)</label>
+    </div>
+    <p class="fine" style="margin:4px 0 10px">On iPhone, H.264 with encoder resizing in quality mode measured fastest. HEVC gives smaller files.</p>
+  </details>
+  <div class="actions">
+    <button id="go" class="pri" disabled>Compress</button>
+    <button id="tune" class="sec" disabled>Auto-tune</button>
+  </div>
+  <div class="tunebox">
+    <p>Auto-tune encodes the first <select id="t-secs" class="inline-sel"><option>10</option><option selected>20</option><option>40</option></select> seconds with each setup and saves the fastest as “Fastest” on this device.</p>
+  </div>
+</section>
+
+<style>
+#prog .pct{color:var(--lime)}
+.track{height:10px;background:var(--card2);border-radius:99px;overflow:hidden;margin:16px 0 18px;border:1px solid var(--line)}
+#bar{height:100%;width:0;background:linear-gradient(90deg,#9fd13a,var(--lime));border-radius:99px;transition:width .25s}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stats .stat.hl{grid-column:1/-1;display:flex;align-items:baseline;gap:12px}
+.stats .stat.hl b{font-size:clamp(34px,10vw,46px)}
+@media(min-width:560px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font:700 clamp(22px,6.5vw,30px)/1.1 "Inter Tight",sans-serif;letter-spacing:-.03em;color:var(--ink)}
+.stat span{font-size:12px;color:var(--mute)}
+.stat.hl b{color:var(--lime)}
+#spark{width:100%;height:64px;display:block;margin-top:14px;background:var(--card2);border:1px solid var(--line);border-radius:14px}
+#cancel{margin-top:14px;width:100%}
+</style>
+<section id="prog" class="card" hidden>
+  <div class="head"><div><p class="eyebrow">Working</p><h2>Compressing <span class="pct" id="p-pct">0%</span></h2></div></div>
+  <p id="p-msg" class="mute" style="margin:0;font-size:14px"></p>
+  <div class="track"><div id="bar"></div></div>
+  <div class="stats">
+    <div class="stat hl"><b id="p-x">–</b><span>vs real time</span></div>
+    <div class="stat"><b id="p-fps">–</b><span>frames / s</span></div>
+    <div class="stat"><b id="p-eta">–</b><span>time left</span></div>
+    <div class="stat"><b id="p-el">–</b><span>elapsed</span></div>
+    <div class="stat"><b id="p-out">–</b><span>written</span></div>
+  </div>
+  <canvas id="spark" aria-label="Frames per second over time"></canvas>
+  <p class="fine">Frames per second over time. The phone’s video hardware runs fast for a few seconds, then settles; that drop is normal.</p>
+  <button id="cancel" class="sec" hidden>Cancel</button>
+</section>
+
+<style>
+#result h2 em{font:italic 400 1.15em "Instrument Serif",Georgia,serif;color:var(--lime);letter-spacing:0}
+.big2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:6px 0 12px}
+#r-video{width:100%;max-height:60vh;background:#000;border-radius:14px;border:1px solid var(--line);display:block}
+.actions2{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-top:14px}
+</style>
+<section id="result" class="card" hidden>
+  <div class="head"><div><p class="eyebrow">Done</p><h2>Finished in <span id="r-time"></span> · <em id="r-x"></em></h2></div><span class="badge">Saved locally</span></div>
+  <div class="big2">
+    <div class="stat hl"><b id="r-size"></b><span id="r-ratio"></span></div>
+    <div class="stat"><b>MP4</b><span>H.264 / HEVC + original audio</span></div>
+  </div>
+  <p id="r-detail" class="fine" style="margin:0 0 12px"></p>
+  <video id="r-video" controls playsinline></video>
+  <div class="actions2"><button id="r-host" class="pri" hidden>Save video</button><button id="r-share" class="pri">Save or share…</button><a id="r-dl" class="btn">Download</a></div>
+  <p id="r-share-msg" class="mute" style="font-size:14px"></p>
+  <p class="fine">On iPhone, “Save or share” opens the share sheet, where “Save Video” puts it in Photos.</p>
+</section>
+
+<style>
+.tbl{overflow-x:auto;margin:0 -4px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:11px 6px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600;border-top:0}
+td small{color:var(--dim);font-size:12px;line-height:1.4;display:block;margin-top:3px}
+td:not(:first-child),th:not(:first-child){text-align:right;white-space:nowrap}
+tr.best td{color:var(--lime);font-weight:600}
+tr.best td:first-child{box-shadow:inset 3px 0 0 var(--lime);padding-left:12px}
+pre{overflow-x:auto;background:var(--card2);border:1px solid var(--line);padding:12px;border-radius:12px;font-size:12px;max-height:50vh;color:var(--mute)}
+</style>
+<section id="tune-out" class="card" hidden>
+  <div class="head"><div><p class="eyebrow">Auto-tune</p><h2>Measured on this device</h2></div></div>
+  <p id="tune-msg" class="mute" style="font-size:14px;margin-top:0"></p>
+  <div class="tbl"><table id="tune-table"></table></div>
+</section>
+
+<section id="log" class="card" hidden>
+  <div class="head"><div><p class="eyebrow">Measurements</p><h2>Every run, recorded</h2></div><span class="badge" id="log-n">0</span></div>
+  <p class="mute" style="font-size:14px;margin-top:0">Device, settings, per-stage timings and speed over time for each run. Copy it to compare runs or devices.</p>
+  <button id="log-copy" class="sec" style="width:100%">Copy measurements as JSON</button>
+  <p id="log-msg" class="mute" style="font-size:14px"></p>
+  <pre id="log-pre" hidden></pre>
+</section>
+
+<section class="card" id="caps">
+  <div class="head"><div><p class="eyebrow">Local engine</p><h2>What this browser can do</h2></div><span class="badge" id="caps-badge">Checking</span></div>
+  <dl class="rows" id="caps-rows"><div><dt>Checking codecs…</dt><dd></dd></div></dl>
+  <p class="fine">“Hardware accepted” means the browser agreed to a hardware-encoder request. It’s a capability signal, not a meter. This page never uploads your file or its details.</p>
+  <details><summary>Raw report</summary><button id="caps-run" class="sec" style="width:100%">Refresh</button><pre id="caps-out"></pre></details>
+</section>
+</div>
+
+<style>
+.how{padding:44px 4px 0}
+.how h2{font-size:28px;margin-bottom:14px}
+.how p{color:var(--mute);font-size:15.5px;line-height:1.7;margin:0 0 16px}
+.how ul{color:var(--mute);font-size:15px;line-height:1.65;padding-left:18px;margin:0 0 16px}
+.how li{margin-bottom:6px}
+.how b{color:var(--ink);font-weight:600}
+footer{border-top:1px solid var(--line);margin-top:30px;padding-top:18px;font-size:12.5px;color:var(--dim);line-height:1.8}
+</style>
+<section class="how">
+  <p class="eyebrow">How it is fast</p>
+  <h2>Codec work stays in the hardware.</h2>
+  <p>FFmpeg.wasm decodes and encodes in software inside WebAssembly and can’t reach the phone’s video engine. Rapid uses WebCodecs instead: frames stay as browser-managed video frames, the hardware decoder and encoder do the work, and the MP4 muxer writes compressed chunks straight to on-device storage. Audio is copied without re-encoding. Compression runs in a worker so the page stays responsive.</p>
+  <p>Resizing is done by the encoder itself. On iPhone, redrawing frames through a canvas cost about 13 ms each, more than everything else combined, so it’s off by default.</p>
+  <ul>
+    <li><b>Keep this tab in front</b> with the screen on. iOS pauses pages in the background.</li>
+    <li><b>Expect a fast start, then a steady pace.</b> The video hardware boosts for a few seconds and then settles; long jobs run at the settled speed.</li>
+    <li><b>Decoding sets the limit</b> on high-resolution 60 fps sources, so lowering output resolution won’t make those faster.</li>
+  </ul>
+  <footer>Rapid · static HTML, CSS and JavaScript · zero uploads<br>Output: MP4 · WebCodecs · H.264 hardware-first</footer>
+</section>
+</main>
+<script id="lib-mb" type="text/plain">/*MEDIABUNNY*/</script>
+<script id="lib-engine" type="text/plain">/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

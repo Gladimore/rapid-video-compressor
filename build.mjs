@@ -1,0 +1,11 @@
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+const d = new URL('.', import.meta.url).pathname;
+const mb = readFileSync('./node_modules/mediabunny/dist/bundles/mediabunny.min.cjs', 'utf8');
+const eng = readFileSync(d + 'src/engine.js', 'utf8');
+const app = readFileSync(d + 'src/app.js', 'utf8');
+for (const [n, t] of [['mediabunny', mb], ['engine', eng], ['app', app]]) if (/<\/script/i.test(t)) throw new Error(n + ' contains </script');
+let html = readFileSync(d + 'src/index.template.html', 'utf8');
+html = html.replace('/*MEDIABUNNY*/', () => mb).replace('/*ENGINE*/', () => eng).replace('/*APP*/', () => app);
+mkdirSync(d + 'dist', { recursive: true });
+writeFileSync(d + 'dist/index.html', html);
+console.log('dist/index.html', (html.length / 1024).toFixed(0), 'KB');
